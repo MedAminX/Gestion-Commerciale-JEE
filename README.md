@@ -1,188 +1,254 @@
+<div align="center">
+
 # GestionCommerciale — Application Web de Gestion des Ventes (Jakarta EE)
 
-![Java](https://img.shields.io/badge/Java-21%20LTS-orange?style=for-the-badge&logo=openjdk)
-![Jakarta EE](https://img.shields.io/badge/Jakarta%20EE-10%20(Servlet%206.0%20%7C%20JSP%203.1)-blue?style=for-the-badge&logo=eclipseide)
-![Apache Tomcat](https://img.shields.io/badge/Apache%20Tomcat-10.1-yellow?style=for-the-badge&logo=apachetomcat)
-![SQL Server](https://img.shields.io/badge/Microsoft%20SQL%20Server-2025%20Express-CC2927?style=for-the-badge&logo=microsoftsqlserver)
-![Maven](https://img.shields.io/badge/Apache%20Maven-3.9-C71A36?style=for-the-badge&logo=apachemaven)
-![Architecture](https://img.shields.io/badge/Architecture-MVC%204%20Couches%20%7C%20JDBC%20Pur-success?style=for-the-badge)
+**Plateforme complète de gestion du cycle commercial : de la commande client jusqu'au règlement comptable.**  
+Développée avec **Java 21, Jakarta EE 10 (Servlet 6.0 / JSP 3.1), JDBC pur et Microsoft SQL Server** — *sans framework ORM ni Spring*, afin de démontrer une maîtrise rigoureuse de l'architecture MVC en couches, des transactions SQL et de la sécurité web.
 
-## 1. Présentation du projet
+![Java](https://img.shields.io/badge/Java-21%20LTS-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
+![Jakarta EE](https://img.shields.io/badge/Jakarta_EE-10_(Servlet_6.0_%7C_JSP_3.1)-FDB913?style=for-the-badge&logo=eclipseide&logoColor=black)
+![Apache Tomcat](https://img.shields.io/badge/Apache_Tomcat-10.1-F8DC75?style=for-the-badge&logo=apachetomcat&logoColor=black)
+![SQL Server](https://img.shields.io/badge/SQL_Server-JDBC_13.6.2-CC2927?style=for-the-badge&logo=microsoftsqlserver&logoColor=white)
+![Maven](https://img.shields.io/badge/Maven-Wrapper-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white)
+![Architecture](https://img.shields.io/badge/Architecture-MVC_en_couches-1E3A8A?style=for-the-badge)
 
-**GestionCommerciale** est une application web d'entreprise dédiée à la gestion complète du cycle de vente B2B/B2C, conçue et développée en **Jakarta EE** natif (sans framework ORM ou IoC externe) avec une base de données **Microsoft SQL Server**.
+*Projet de fin de semestre — 3ème année Licence Business Information Systems • ISG Tunis (Université de Tunis)*
 
-Réalisée dans le cadre du projet de fin de semestre de 3ème année **Licence Business Information Systems (ISG Tunis)**, cette application automatise et sécurise l'intégralité de la chaîne commerciale :
+[Fonctionnalités](#-fonctionnalités-et-contrôle-daccès-rbac) •
+[Architecture](#-architecture-logicielle) •
+[Base de données](#-modèle-de-données-et-intégrité) •
+[Installation](#-installation-et-démarrage-rapide) •
+[Tests](#-tests-et-scénarios-validés)
 
-```text
-[Client] ──▶ [Commande] ──▶ [Validation] ──▶ [Bon(s) de Livraison] ──▶ [Facture] ──▶ [Règlement(s)]
+</div>
+
+---
+
+## À propos du projet
+
+Cette application web permet à une entreprise de piloter l'intégralité de son **cycle de vente B2B/B2C** avec une traçabilité stricte de bout en bout, la gestion des livraisons et paiements partiels, la prévention de la double facturation et le contrôle d'accès par rôle (RBAC).
+
+```mermaid
+flowchart LR
+    A["Client"] --> B["Commande<br/>(BROUILLON)"]
+    B --> C["Validation<br/>(VALIDEE)"]
+    C --> D["Bon de livraison<br/>(Total / Partiel)"]
+    D --> E["Facture<br/>(HT / TVA / TTC)"]
+    E --> F["Règlement<br/>(Total / Partiel)"]
+    D -. "Décrémente le stock<br/>(Transaction JDBC)" .-> G[("SQL Server")]
+    E -. "Contrainte UNIQUE<br/>anti-double facturation" .-> G
+    F -. "Mise à jour auto<br/>du statut facture" .-> G
 ```
 
 ### Points forts techniques (Architecture & Ingénierie)
-* **Architecture MVC stricte en 4 couches :** Séparation nette des responsabilités (`model`, `dao`, `service`, `controller`) soutenue par une chaîne de filtres (`filter`) et des vues JSP découplées de toute logique métier ou SQL.
-* **Intégrité transactionnelle & Concurrence :** Gestion explicite des transactions JDBC (`commit` / `rollback`) et verrous pessimistes SQL Server (`WITH (UPDLOCK, HOLDLOCK)`) empêchant les livraisons excessives, la double facturation et les dépassements de paiement lors d'accès simultanés.
-* **Précision financière :** Calculs monétaires exacts en `BigDecimal` (`RoundingMode.HALF_UP` à 3 décimales — Dinar Tunisien `DT`) avec conservation des prix et taux de TVA historiques sur chaque document.
-* **Sécurité multicouche :** Hachage des mots de passe par **PBKDF2-HMAC-SHA256**, protection contre la fixation de session, jetons **CSRF** sur chaque formulaire `POST`, requêtes `PreparedStatement` systématiques et contrôle d'accès par rôles (RBAC) côté serveur.
+- **Architecture pure JEE (MVC en couches)** : aucune dépendance Spring Boot, Hibernate ou JPA ; séparation stricte `Filtres → Servlets → Services → DAO → SQL Server` et vues `JSP` protégées dans `WEB-INF/views/`.
+- **Intégrité transactionnelle & Concurrence** : gestion explicite des transactions JDBC (`setAutoCommit(false)`, `commit()`, `rollback()`) et verrous pessimistes SQL Server **`WITH (UPDLOCK, HOLDLOCK)`** (dans `CommandeDAO`, `FactureDAO` et `ReglementDAO`) empêchant les livraisons excessives, la double facturation et les dépassements de paiement lors d'accès simultanés.
+- **Précision financière** : tous les calculs `HT`, `TVA` et `TTC` reposent sur `BigDecimal` (et `DECIMAL(18,3)` côté SQL Server, arrondi `HALF_UP` à 3 décimales via `MoneyUtils`), adaptés au dinar tunisien (`DT`).
+- **Sécurité multicouche** : chaîne de 4 filtres (`EncodingFilter`, `AuthenticationFilter`, `AuthorizationFilter`, `CsrfFilter`), hachage **`PBKDF2WithHmacSHA256`** avec sel aléatoire de 16 octets (`SecureRandom` dans `PasswordUtils`), protection contre la **fixation de session** (`request.changeSessionId()` dans `LoginServlet`), jetons **CSRF** sur chaque `POST`, requêtes `PreparedStatement` systématiques et fermeture des ressources via `try-with-resources`.
 
 ---
 
-## 2. Fonctionnalités et Rôles (RBAC)
+## Fonctionnalités et contrôle d'accès (RBAC)
 
-L'application gère 4 profils métiers aux permissions strictement contrôlées par `AuthorizationFilter` :
+Chaque utilisateur s'authentifie et accède uniquement aux modules correspondant à son rôle (contrôle appliqué **côté serveur** par `AuthorizationFilter` et dans les Servlets) :
 
-| Rôle | Périmètre fonctionnel et responsabilités |
+| Module | URL | Fonctionnalités clés | Rôles / Accès |
+| :--- | :--- | :--- | :--- |
+| **Authentification** | `/login`, `/logout` | Connexion sécurisée, `changeSessionId()` anti-fixation de session, déconnexion (`invalidate()`) | Tous les utilisateurs actifs |
+| **Tableau de bord** | `/dashboard` | KPIs commerciaux et financiers en temps réel (commandes, ventes, factures impayées, encaissements, stock faible) | `ADMINISTRATEUR` |
+| **Utilisateurs** | `/utilisateurs` | Création, modification, activation/désactivation logique et gestion des rôles | `ADMINISTRATEUR` |
+| **Clients** | `/clients` | CRUD clients, recherche multicritère, désactivation sans perte d'historique | `ADMINISTRATEUR`, `COMMERCIAL` |
+| **Produits & Stock** | `/produits` | Catalogue (référence, désignation, prix HT, TVA, stock), suivi des disponibilités | Selon matrice RBAC (`docs/CONTRAT_COMMUN.md`) |
+| **Commandes** | `/commandes` | Saisie multi-lignes dynamique (`commande-form.js`), calcul auto `HT / TVA / TTC`, validation et annulation | `ADMINISTRATEUR`, `COMMERCIAL` |
+| **Bons de livraison** | `/livraisons` | Livraisons **totales ou partielles**, calcul du reste à livrer, décrémentation atomique du stock et mise à jour du statut commande | `ADMINISTRATEUR`, `MAGASINIER` |
+| **Factures** | `/factures` | Génération unique depuis un BL validé, numérotation séquentielle (`SEQ_FACTURE`), prévention de la double facturation | `ADMINISTRATEUR`, `COMPTABLE` |
+| **Règlements** | `/reglements` | Paiements **totaux ou partiels** (`ESPECES`, `CHEQUE`, `VIREMENT`, `AUTRE`), calcul du reste à payer, mise à jour auto du statut facture | `ADMINISTRATEUR`, `COMPTABLE` |
+
+> La matrice détaillée des permissions par action (`GET`/`POST`) est documentée dans [`docs/CONTRAT_COMMUN.md`](docs/CONTRAT_COMMUN.md).
+
+---
+
+## Architecture logicielle
+
+```mermaid
+flowchart TB
+    Browser["Navigateur Web<br/>(HTML5 / CSS3 / JS)"] --> F1["EncodingFilter (UTF-8)"]
+    F1 --> F2["AuthenticationFilter (Session)"]
+    F2 --> F3["AuthorizationFilter (RBAC)"]
+    F3 --> F4["CsrfFilter (Token POST)"]
+    F4 --> C["Couche Contrôleur<br/>(HttpServlets)"]
+    C --> S["Couche Service<br/>(Règles métier & Transactions JDBC)"]
+    S --> D["Couche DAO<br/>(PreparedStatement & UPDLOCK/HOLDLOCK)"]
+    D --> DB[("Microsoft SQL Server")]
+    C -- "RequestDispatcher.forward() / PRG" --> V["Couche Vue<br/>(JSP / JSPF dans WEB-INF/views)"]
+    V --> Browser
+```
+
+### Principes respectés
+- **Zéro SQL et zéro logique métier critique dans les JSP** : toutes les vues se trouvent sous `WEB-INF/views/` afin d'empêcher tout accès direct par URL.
+- **Exceptions typées** : séparation claire entre erreurs métier (`BusinessException`) et erreurs techniques (`DataAccessException`), avec pages d'erreur HTTP dédiées (`400`, `403`, `404`, `405`, `409`, `500`, `503`).
+- **États typés par énumérations** :
+  - `StatutCommande` : `BROUILLON` → `VALIDEE` → `PARTIELLEMENT_LIVREE` → `LIVREE` (ou `ANNULEE`)
+  - `StatutBL` : `BROUILLON` → `VALIDEE` (ou `ANNULEE`)
+  - `StatutFacture` : `NON_REGLEE` → `PARTIELLEMENT_REGLEE` → `REGLEE`
+  - `ModeReglement` : `ESPECES`, `CHEQUE`, `VIREMENT`, `AUTRE`
+
+---
+
+## Stack technique
+
+| Couche | Technologies & Versions exactes (`pom.xml`) |
 | :--- | :--- |
-| **Administrateur** | Gestion complète des comptes utilisateurs, attribution des rôles, activation/désactivation des comptes et supervision globale du tableau de bord. |
-| **Commercial** | Gestion du référentiel clients et produits, création de commandes multi-lignes, calcul automatique HT/TVA/TTC, validation ou annulation des commandes et consultation de l'historique client. |
-| **Gestionnaire / Magasinier** | Suivi des commandes validées à préparer, émission de bons de livraison (partiels ou complets), calcul en temps réel du reste à livrer et décrémentation transactionnelle du stock. |
-| **Comptable** | Facturation des quantités réellement livrées (avec blocage strict des doublons), enregistrement des règlements partiels ou totaux (Espèces, Chèque, Virement), suivi du reste à payer et pilotage financier. |
-
-### Modules clés implémentés
-1. **Authentification & Sécurité :** Connexion sécurisée, gestion de session HTTP, déconnexion propre et pages d'erreur personnalisées (`403`, `404`, `500`, `503`).
-2. **Référentiel Clients & Produits :** Opérations CRUD complètes, recherche multicritère, contrôle de disponibilité des stocks et protection de l'intégrité référentielle.
-3. **Gestion des Commandes :** Cycle de vie complet (`BROUILLON` $\rightarrow$ `VALIDEE` $\rightarrow$ `PARTIELLEMENT_LIVREE` $\rightarrow$ `LIVREE` / `ANNULEE`).
-4. **Bons de Livraison (BL) :** Livraisons fractionnées sur une même commande, vérification stricte `quantité <= reste à livrer` et `quantité <= stock disponible`.
-5. **Facturation :** Génération automatique d'un numéro unique par séquence SQL (`SEQ_FACTURE`), liaison directe aux lignes de BL (`UNIQUE` sur `id_ligne_bl`) garantissant l'impossibilité de facturer deux fois une même livraison.
-6. **Règlements & Recouvrement :** Paiements fractionnés, calcul dynamique du solde restant et mise à jour automatique du statut de la facture (`NON_REGLEE` $\rightarrow$ `PARTIELLEMENT_REGLEE` $\rightarrow$ `REGLEE`).
-7. **Tableau de Bord Décisionnel :** Indicateurs clés en temps réel depuis SQL Server (chiffre d'affaires commandé, montant facturé, encaissements, impayés) avec visualisations SVG/CSS natives sans dépendance externe.
+| **Langage & Build** | Java **21 LTS** (`maven.compiler.release=21`), Maven Wrapper (`mvnw` / `mvnw.cmd`), `maven-compiler-plugin 3.13.0`, `maven-war-plugin 3.4.0`, packaging `WAR` (`GestionCommerciale.war`) |
+| **Serveur Web / Conteneur** | **Apache Tomcat 10.1** (API `jakarta.servlet.*`) |
+| **Spécifications JEE** | `jakarta.servlet-api 6.0.0` (`provided`), `jakarta.servlet.jsp-api 3.1.0` (`provided`) |
+| **Accès aux données** | JDBC pur — `com.microsoft.sqlserver:mssql-jdbc:13.6.2.jre11` (`PreparedStatement`, `ResultSet`, `try-with-resources`) |
+| **Base de données** | **Microsoft SQL Server** (`01_schema.sql`, séquences SQL, contraintes d'intégrité et verrous `UPDLOCK, HOLDLOCK`) |
+| **Front-end** | HTML5, CSS3 modulaire (`app.css`, `login.css`, `errors.css`), JavaScript natif (`commande-form.js`, `login.js`) |
+| **Sécurité** | Filtres Jakarta Servlet, **`PBKDF2WithHmacSHA256`** + sel `SecureRandom` (16 octets), `changeSessionId()`, jeton CSRF |
 
 ---
 
-## 3. Stack Technique
+## Modèle de données et intégrité
 
-| Couche / Outil | Technologie & Version | Rôle dans le projet |
-| :--- | :--- | :--- |
-| **Langage** | Java SE 21.0.12 LTS | Développement backend, `BigDecimal`, `java.time` |
-| **Spécification Web** | Jakarta EE 10 (Servlet 6.0, JSP 3.1, JSTL 3.0) | Contrôleurs HTTP, filtres de sécurité et vues dynamiques |
-| **Serveur d'applications** | Apache Tomcat 10.1 | Conteneur de Servlets et exécution de l'archive WAR |
-| **Base de données** | Microsoft SQL Server 2025 Express | Persistance relationnelle, séquences, contraintes et verrous |
-| **Accès aux données** | JDBC Pur (`mssql-jdbc` 13.6.2) | `PreparedStatement`, `ResultSet`, gestion des transactions |
-| **Build & Dépendances** | Apache Maven 3.9 | Gestion du cycle de vie et génération du package `.war` |
-| **Frontend** | HTML5, CSS3, JavaScript Vanilla, SVG | Interfaces responsives et graphiques du tableau de bord |
+La base de données repose sur **10 tables relationnelles** structurées selon le principe **Entête / Lignes** (voir [`docs/GestionCommerciale_ModeleRelationnel.mmd`](docs/GestionCommerciale_ModeleRelationnel.mmd)) :
+
+```text
+UTILISATEUR ──┐
+CLIENT ───────┼──► COMMANDE ──► LIGNE_COMMANDE ──► LIGNE_BL ──► LIGNE_FACTURE ──► FACTURE ──► REGLEMENT
+PRODUIT ──────┘        │                               ▲
+                       └────► BON_LIVRAISON ───────────┘
+```
+
+### Garanties clés au niveau SQL Server
+- **Traçabilité au niveau des lignes** : chaque `LIGNE_BL` référence une `LIGNE_COMMANDE` (calcul exact du *reste à livrer*) et chaque `LIGNE_FACTURE` référence une `LIGNE_BL`.
+- **Prévention absolue de la double facturation** : contrainte **`UNIQUE`** sur `LIGNE_FACTURE.id_ligne_bl`.
+- **Historisation des prix et TVA** : `prix_unitaire_ht` et `taux_tva` sont figés dans `LIGNE_COMMANDE` et `LIGNE_FACTURE`.
+- **Protection de l'historique commercial** : clés étrangères en `ON DELETE NO ACTION` et désactivation logique des référentiels (`UTILISATEUR`, `CLIENT`, `PRODUIT`).
+- **Verrous pessimistes** : `WITH (UPDLOCK, HOLDLOCK)` dans `CommandeDAO`, `FactureDAO` et `ReglementDAO` pour sécuriser les opérations concurrentes.
 
 ---
 
-## 4. Architecture du Projet
+## Structure du projet
 
 ```text
 GestionCommerciale/
-├── database/                           # Scripts SQL Server (Schéma, données, permissions)
-│   ├── 01_schema.sql                   # Création des 10 tables, contraintes, index et séquences
-│   ├── 02_seed_data.sql                # Données initiales (utilisateurs, référentiel)
-│   ├── 03_permissions.sql              # Principe du moindre privilège pour le compte gc_app
-│   └── 03_student2_test_data.sql       # Jeu de données pour scénarios de livraison/facturation
-├── docs/                               # Documentation technique et contrat d'interface
-│   └── CONTRAT_COMMUN.md               # Spécifications partagées (Modèle, URLs, Statuts, Règles)
+├── docs/
+│   ├── CONTRAT_COMMUN.md                        # Conventions, API, statuts et règles métier
+│   └── GestionCommerciale_ModeleRelationnel.mmd # Diagramme relationnel (Mermaid)
+├── sql/
+│   ├── 01_schema.sql                            # Création des 10 tables, contraintes et séquences
+│   ├── 02_seed.sql                              # Modèle de données initiales (sans mots de passe)
+│   ├── 03_permissions.sql                       # Droits SQL du compte applicatif gc_app
+│   ├── 04_verify_consistency.sql                # Requêtes d'audit de cohérence métier
+│   └── SeedPasswordGenerator.java               # Générateur local de mots de passe hachés (PBKDF2)
 ├── src/
-│   └── main/
-│       ├── java/tn/isg/gestioncommerciale/
-│       │   ├── controller/             # Servlets HTTP (Auth, Client, Produit, Commande, BL, Facture, Reglement, Dashboard)
-│       │   ├── dao/                    # Data Access Objects (Requêtes SQL paramétrées JDBC)
-│       │   ├── exception/              # Exceptions métier (BusinessException) et techniques (DataAccessException)
-│       │   ├── filter/                 # Chaîne de filtres (Encoding, Authentication, Authorization, Csrf)
-│       │   ├── model/                  # JavaBeans et Énumérations de statuts/rôles
-│       │   ├── service/                # Logique métier, calculs BigDecimal et gestion des transactions JDBC
-│       │   └── util/                   # DatabaseConnection, PasswordUtil (PBKDF2), ValidationUtil, CsrfUtil
-│       └── webapp/
-│           ├── css/                    # Feuilles de style de l'application
-│           ├── js/                     # Scripts d'interaction côté client
-│           └── WEB-INF/
-│               ├── jspf/               # Fragments réutilisables (header, sidebar, messages)
-│               ├── views/              # Pages JSP organisées par module + pages d'erreur (403, 404, 500, 503)
-│               └── web.xml             # Configuration des filtres, session et gestion des erreurs HTTP
-├── AI_USAGE.md                         # Journal détaillé et transparent de l'utilisation de l'IA
-├── pom.xml                             # Configuration Maven (Java 21, Jakarta EE 10, SQL Server JDBC)
-└── README.md                           # Documentation principale du projet
+│   ├── main/
+│   │   ├── java/tn/isg/gestioncommerciale/
+│   │   │   ├── controller/                      # 10 HttpServlets (Auth, Dashboard, CRUD, Workflow)
+│   │   │   ├── dao/                             # 8 classes DAO (JDBC / PreparedStatement)
+│   │   │   ├── filter/                          # Encoding, Authentication, Authorization, Csrf
+│   │   │   ├── model/                           # JavaBeans & Enums (Role, Statuts, ModeReglement)
+│   │   │   ├── service/                         # Logique métier, transactions & exceptions
+│   │   │   └── util/                            # DatabaseConnection, MoneyUtils, PasswordUtils, WebUtils
+│   │   └── webapp/
+│   │       ├── css/                             # app.css, login.css, errors.css
+│   │       ├── js/                              # commande-form.js, login.js
+│   │       ├── META-INF/context.xml
+│   │       └── WEB-INF/
+│   │           ├── web.xml
+│   │           └── views/                       # auth, clients, commandes, livraisons, factures,
+│   │                                            # reglements, produits, utilisateurs, dashboard, common, errors
+│   └── test/java/tn/isg/gestioncommerciale/     # Tests DAO, Services, Modèles et Authentification
+├── AI_USAGE.md                                  # Transparence sur l'utilisation de l'IA
+├── mvnw / mvnw.cmd                              # Maven Wrapper
+└── pom.xml                                      # Configuration Maven (Java 21, WAR)
 ```
 
-### Modèle Relationnel (10 Tables)
-* **Administration & Référentiel :** `UTILISATEUR`, `CLIENT`, `PRODUIT`
-* **Cycle des Ventes :** `COMMANDE` $\leftrightarrow$ `LIGNE_COMMANDE`
-* **Logistique :** `BON_LIVRAISON` $\leftrightarrow$ `LIGNE_BL` (relié à `LIGNE_COMMANDE`)
-* **Finance & Trésorerie :** `FACTURE` $\leftrightarrow$ `LIGNE_FACTURE` (relié à `LIGNE_BL` avec contrainte `UNIQUE`) $\leftrightarrow$ `REGLEMENT`
+---
+
+## Installation et démarrage rapide
+
+### Prérequis
+- **JDK 21**
+- **Apache Tomcat 10.1** (obligatoire pour `jakarta.servlet.*`)
+- **Microsoft SQL Server** (avec authentification mixte **SQL Server & Windows** et protocole **TCP/IP** activés)
+- **Git** *(Maven est optionnel grâce à `mvnw` / `mvnw.cmd`)*
+
+### 1. Cloner le dépôt
+```powershell
+git clone https://github.com/MedAminX/Gestion-Commerciale-JEE.git
+cd Gestion-Commerciale-JEE
+```
+
+### 2. Initialiser la base de données SQL Server
+1. Créez la base de données `GestionCommerciale` dans **SSMS**.
+2. Exécutez [`sql/01_schema.sql`](sql/01_schema.sql) sur cette base.
+3. Générez les comptes initiaux avec vos propres mots de passe hachés :
+   ```powershell
+   cd sql
+   java SeedPasswordGenerator.java 02_seed.sql 02_seed_local.sql
+   cd ..
+   ```
+   Puis exécutez le fichier généré `sql/02_seed_local.sql` dans SSMS.
+4. Créez le login applicatif `gc_app` sur le serveur (`master`), puis exécutez [`sql/03_permissions.sql`](sql/03_permissions.sql) sur `GestionCommerciale`.
+
+### 3. Configurer les variables d'environnement
+```powershell
+DB_URL="jdbc:sqlserver://localhost;instanceName=SQLEXPRESS;databaseName=GestionCommerciale;encrypt=true;trustServerCertificate=true;"
+DB_USER="gc_app"
+DB_PASSWORD="VOTRE_MOT_DE_PASSE_SQL"
+```
+> *Redémarrez complètement votre IDE et Tomcat après modification des variables d'environnement.*
+
+### 4. Compiler et déployer
+```powershell
+.\mvnw.cmd clean package
+```
+L'archive générée est **`target/GestionCommerciale.war`**. Déployez-la sur **Apache Tomcat 10.1**, puis accédez à :
+```text
+http://localhost:8080/GestionCommerciale/
+```
 
 ---
 
-## 5. Installation et Déploiement Local
+## Tests et scénarios validés
 
-### 5.1 Prérequis
-* **JDK 21** (ou supérieur)
-* **Apache Maven 3.9+**
-* **Apache Tomcat 10.1+** (compatible `jakarta.servlet.*`)
-* **Microsoft SQL Server** (avec protocole TCP/IP activé sur le port `1433`)
+Les tests couvrent les couches DAO, Service, Modèle et Authentification (`src/test/java/tn/isg/gestioncommerciale/`), complétés par [`sql/04_verify_consistency.sql`](sql/04_verify_consistency.sql).
 
-### 5.2 Configuration de la Base de Données
-1. Ouvrez **SQL Server Management Studio (SSMS)** et créez la base de données `GestionCommerciale`.
-2. Exécutez dans l'ordre les scripts situés dans le dossier `database/` :
-   * `01_schema.sql` (structure des 10 tables, clés étrangères, contraintes `CHECK` et séquences).
-   * `02_seed_data.sql` (insertion des comptes utilisateurs initiaux et données de base).
-   * `03_permissions.sql` (création du compte applicatif `gc_app` avec uniquement les droits `SELECT`, `INSERT`, `UPDATE`, `DELETE` — sans rôle `sysadmin` ni `db_owner`).
-
-### 5.3 Variables d'Environnement Système
-Pour garantir qu'aucun identifiant sensible ne soit stocké dans le code source ou sur GitHub, `DatabaseConnection.java` lit la configuration depuis les variables d'environnement du système :
-
-| Variable | Exemple de valeur | Description |
+| ID | Scénario | Résultat attendu |
 | :--- | :--- | :--- |
-| `DB_URL` | `jdbc:sqlserver://127.0.0.1:1433;databaseName=GestionCommerciale;encrypt=true;trustServerCertificate=true;` | Chaîne de connexion JDBC SQL Server |
-| `DB_USER` | `gc_app` | Identifiant du compte SQL dédié à l'application |
-| `DB_PASSWORD` | `VotreMotDePasseSecurise` | Mot de passe du compte SQL |
+| **T01** | Livraison partielle | Qté livrée enregistrée, reste à livrer calculé, stock diminué, commande en `PARTIELLEMENT_LIVREE` |
+| **T02** | Livraison du solde | Reste à livrer = `0`, commande automatiquement passée en `LIVREE` |
+| **T03** | Livraison excessive | Opération refusée, aucune modification du stock ni des documents |
+| **T04** | Facturation d'un BL validé | Calculs exacts `HT / TVA / TTC`, numéro unique généré, statut `NON_REGLEE` |
+| **T05** | Double facturation | Opération refusée (contrôle métier + contrainte SQL `UNIQUE` + verrou `UPDLOCK, HOLDLOCK`) |
+| **T06** | Règlement partiel | Reste à payer mis à jour, facture passée en `PARTIELLEMENT_REGLEE` |
+| **T07** | Règlement du solde | Reste à payer = `0.000 DT`, facture passée en `REGLEE` |
+| **T08** | Opérations interdites | Refus propre (`HTTP 403`, messages métier explicites, `rollback` JDBC) |
 
-> **Note :** Après la définition de ces variables sous Windows/Linux, redémarrez complètement votre IDE et le serveur **Apache Tomcat** afin que le processus JVM charge les nouvelles valeurs.
-
-### 5.4 Compilation et Lancement
-1. **Compiler et générer l'archive WAR avec Maven :**
-   ```bash
-   mvn clean package
-   ```
-   L'archive est générée dans `target/GestionCommerciale.war`.
-2. **Déployer sur Apache Tomcat 10.1 :**
-   * Copiez `target/GestionCommerciale.war` dans le répertoire `webapps/` de Tomcat (ou lancez directement depuis NetBeans / IntelliJ IDEA).
-3. **Accéder à l'application :**
-   ```text
-   http://localhost:8080/GestionCommerciale/
-   ```
+<!--
+## Aperçu de l'interface
+Ajoutez vos captures d'écran dans un dossier `docs/screenshots/` puis décommentez :
+| Connexion | Tableau de bord | Gestion des livraisons / factures |
+| :---: | :---: | :---: |
+| ![Login](docs/screenshots/login.png) | ![Dashboard](docs/screenshots/dashboard.png) | ![Factures](docs/screenshots/factures.png) |
+-->
 
 ---
 
-## 6. Sécurité et Bonnes Pratiques Implémentées
+## Documentation complémentaire & Équipe
 
-* **Protection des mots de passe :** Aucun mot de passe en clair en base ; utilisation de PBKDF2-HMAC-SHA256 avec sel aléatoire (`Salt`) unique par utilisateur.
-* **Prévention des injections SQL :** 100 % des requêtes passent par `PreparedStatement` avec typage strict des paramètres.
-* **Protection CSRF & XSS :** Vérification d'un jeton de session unique sur toutes les requêtes `POST` (`CsrfFilter`) et échappement systématique des sorties dans les vues JSP (`<c:out>` / JSTL).
-* **Gestion rigoureuse des ressources :** Fermeture systématique des objets `Connection`, `PreparedStatement` et `ResultSet` via des blocs `try-with-resources`.
-* **Principe du moindre privilège :** L'application ne se connecte jamais avec le compte `sa`, mais via un utilisateur SQL restreint aux seules tables du schéma `dbo`.
+- [`docs/CONTRAT_COMMUN.md`](docs/CONTRAT_COMMUN.md) — Spécifications techniques partagées, conventions de nommage, règles de calcul et matrice RBAC.
+- [`docs/GestionCommerciale_ModeleRelationnel.mmd`](docs/GestionCommerciale_ModeleRelationnel.mmd) — Schéma relationnel complet (Mermaid).
+- [`AI_USAGE.md`](AI_USAGE.md) — Journal de transparence documentant l'usage des outils d'IA.
 
----
-
-## 7. Scénarios de Validation Fonctionnelle
-
-L'application a été intégralement testée sur l'ensemble des 8 scénarios critiques du cycle commercial :
-
-1. **Référentiel :** Création, modification et recherche de clients et de produits.
-2. **Commandes :** Création d'une commande multi-lignes avec calcul exact HT, TVA et TTC.
-3. **Livraison partielle :** Validation de la commande et création d'un premier BL partiel $\rightarrow$ passage au statut `PARTIELLEMENT_LIVREE` et décrémentation exacte du stock.
-4. **Livraison du solde :** Émission d'un second BL pour le reliquat $\rightarrow$ statut `LIVREE` ; rejet bloquant de toute quantité supérieure au reste à livrer.
-5. **Facturation & Anti-doublon :** Génération d'une facture (`NON_REGLEE`) à partir des quantités livrées et blocage strict de toute tentative de double facturation d'un même BL.
-6. **Règlement partiel :** Encaissement inférieur au montant TTC $\rightarrow$ passage au statut `PARTIELLEMENT_REGLEE` et mise à jour du reste à payer.
-7. **Règlement total :** Paiement du reliquat $\rightarrow$ reste à payer à `0.000 DT` et statut `REGLEE`.
-8. **Résilience & Sécurité :** Rejet propre (`HTTP 403`, messages métier explicites et `rollback` transactionnel) face aux accès non autorisés par URL, montants négatifs, livraisons supérieures au stock ou paiements excédant le solde.
+**Équipe de réalisation (Binôme — 3ème année Licence Business Information Systems, ISG Tunis) :**
+- **Étudiant 1 :** Socle technique JEE/JDBC, Sécurité & Filtres, Gestion des Utilisateurs, Clients, Produits et Commandes.
+- **Étudiant 2 :** Gestion des Bons de Livraison, Facturation, Règlements, Tableau de Bord et Intégration transactionnelle.
 
 ---
 
-## 8. Aperçu de l'Interface (Captures d'écran)
-
-> *Espace réservé pour votre portfolio GitHub — Ajoutez vos captures d'écran dans un dossier `docs/screenshots/` après la soutenance :*
-> * `docs/screenshots/login.png` — Écran d'authentification sécurisé
-> * `docs/screenshots/dashboard.png` — Tableau de bord et indicateurs KPI en temps réel
-> * `docs/screenshots/commande_detail.png` — Cycle complet : Commande, Bons de livraison et Facturation
-> * `docs/screenshots/reglement.png` — Suivi des règlements partiels et du reste à payer
-
----
-
-## 9. Documentation Complémentaire & Auteurs
-
-* **`docs/CONTRAT_COMMUN.md` :** Spécifications techniques d'intégration entre les modules (schéma SQL, signatures DAO/Service, conventions HTTP et statuts).
-* **`AI_USAGE.md` :** Documentation transparente de l'assistance par intelligence artificielle durant le cycle de développement.
-
-**Équipe de réalisation (Binôme — ISG Tunis) :**
-* **Étudiant 1 :** Socle technique JEE/JDBC, Sécurité & Filtres, Gestion des Utilisateurs, Clients, Produits et Commandes.
-* **Étudiant 2 :** Gestion des Bons de Livraison, Facturation, Règlements, Tableau de Bord et Intégration transactionnelle.
+<div align="center">
+  <sub>Projet académique • Institut Supérieur de Gestion de Tunis (ISG Tunis)</sub>
+</div>
