@@ -1,0 +1,4 @@
+<%@ page pageEncoding="UTF-8" %>
+<footer class="app-footer">
+    Gestion Commerciale &middot; Projet JEE &middot; ISG Tunis &middot; 2026–2027
+</footer>

@@ -1,0 +1,84 @@
+<%@ page pageEncoding="UTF-8" %>
+<%@ page import="tn.isg.gestioncommerciale.model.SessionUser,tn.isg.gestioncommerciale.model.Role" %>
+<%
+    // Local block: avoids collisions with variables in the including JSP.
+    {
+        jakarta.servlet.http.HttpSession sbSession = request.getSession(false);
+        Object sbCurrent = sbSession == null ? null : sbSession.getAttribute("currentUser");
+        Role sbRole = sbCurrent instanceof SessionUser
+                ? ((SessionUser) sbCurrent).getRole() : null;
+        if (sbRole != null) {
+            boolean sbAdmin = sbRole == Role.ADMINISTRATEUR;
+            boolean sbOffice = sbAdmin || sbRole == Role.COMMERCIAL
+                    || sbRole == Role.COMPTABLE;
+            String sbPath = (String) request.getAttribute(
+                    jakarta.servlet.RequestDispatcher.FORWARD_SERVLET_PATH);
+            if (sbPath == null) {
+                sbPath = request.getServletPath();
+            }
+
+            // Detect exact servlet mappings defined in the common contract.
+            java.util.Set<String> sbMappings = new java.util.HashSet<>();
+            for (jakarta.servlet.ServletRegistration sbRegistration
+                    : application.getServletRegistrations().values()) {
+                sbMappings.addAll(sbRegistration.getMappings());
+            }
+            String[][] sbItems = {
+                {"/dashboard", "Tableau de bord"},
+                {"/utilisateurs", "Utilisateurs"},
+                {"/clients", "Clients"},
+                {"/produits", "Produits"},
+                {"/commandes", "Commandes"},
+                {"/livraisons", "Livraisons"},
+                {"/factures", "Factures"},
+                {"/reglements", "Règlements"}
+            };
+%>
+<aside class="sidebar" id="app-sidebar">
+    <div class="sidebar-brand">Gestion Commerciale</div>
+    <nav class="sidebar-nav" aria-label="Navigation principale">
+        <span class="nav-label">Navigation</span>
+        <% for (String[] sbItem : sbItems) {
+            String sbRoute = sbItem[0];
+            boolean sbAllowed;
+            switch (sbRoute) {
+                case "/dashboard":
+                case "/utilisateurs":
+                    sbAllowed = sbAdmin;
+                    break;
+                case "/clients":
+                case "/factures":
+                case "/reglements":
+                    sbAllowed = sbOffice;
+                    break;
+                case "/produits":
+                case "/commandes":
+                case "/livraisons":
+                    sbAllowed = true;
+                    break;
+                default:
+                    sbAllowed = false;
+            }
+            if (!sbAllowed) {
+                continue;
+            }
+            if (!sbMappings.contains(sbRoute)) {
+        %>
+        <span class="nav-link" aria-disabled="true">
+            <%= sbItem[1] %> <small>(à intégrer)</small>
+        </span>
+        <% } else { %>
+        <a class="nav-link<%= sbRoute.equals(sbPath) ? " active" : "" %>"
+           href="<%= request.getContextPath() %><%= sbRoute %>"
+           <%= sbRoute.equals(sbPath) ? "aria-current=\"page\"" : "" %>>
+            <%= sbItem[1] %>
+        </a>
+        <% } } %>
+    </nav>
+    <div class="sidebar-bottom">
+        <span class="nav-label">Projet JEE</span>
+    </div>
+</aside>
+<%      }
+    }
+%>

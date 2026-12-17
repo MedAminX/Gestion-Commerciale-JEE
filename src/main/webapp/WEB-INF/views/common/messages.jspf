@@ -1,0 +1,18 @@
+<%@ page pageEncoding="UTF-8" %>
+<%@ page import="tn.isg.gestioncommerciale.util.WebUtils" %>
+<%
+    {
+        Object msgSuccess = request.getAttribute("flashMessage");
+        Object msgError = request.getAttribute("errorMessage");
+        if (msgError instanceof String && !((String) msgError).isBlank()) {
+%>
+<div class="alert alert-danger" role="alert"><%= WebUtils.escapeHtml((String) msgError) %></div>
+<%
+        }
+        if (msgSuccess instanceof String && !((String) msgSuccess).isBlank()) {
+%>
+<div class="alert alert-success" role="status"><%= WebUtils.escapeHtml((String) msgSuccess) %></div>
+<%
+        }
+    }
+%>

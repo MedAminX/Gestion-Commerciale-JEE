@@ -1,0 +1,32 @@
+<%@ page pageEncoding="UTF-8" %>
+<%@ page import="tn.isg.gestioncommerciale.model.SessionUser,tn.isg.gestioncommerciale.util.WebUtils" %>
+<%
+    {
+        jakarta.servlet.http.HttpSession hdSession = request.getSession(false);
+        Object hdCurrent = hdSession == null ? null : hdSession.getAttribute("currentUser");
+        if (hdCurrent instanceof SessionUser) {
+            SessionUser hdUser = (SessionUser) hdCurrent;
+            String hdName = hdUser.getPrenom() + " " + hdUser.getNom();
+            String hdRole = hdUser.getRole() == null ? "" : hdUser.getRole().name();
+            Object hdToken = hdSession.getAttribute("csrfToken");
+%>
+<header class="app-header">
+    <span><strong>Gestion commerciale</strong></span>
+    <div class="header-user">
+        <span class="user-avatar" aria-hidden="true">U</span>
+        <div class="user-info">
+            <span class="user-name"><%= WebUtils.escapeHtml(hdName) %></span>
+            <span class="user-role"><%= WebUtils.escapeHtml(hdRole) %></span>
+        </div>
+        <% if (hdToken instanceof String && !((String) hdToken).isBlank()) { %>
+        <form method="post" action="${pageContext.request.contextPath}/logout">
+            <input type="hidden" name="csrfToken" value="<%= WebUtils.escapeHtml((String) hdToken) %>">
+            <button type="submit" class="btn btn-secondary btn-sm">Déconnexion</button>
+        </form>
+        <% } %>
+    </div>
+</header>
+<%
+        }
+    }
+%>

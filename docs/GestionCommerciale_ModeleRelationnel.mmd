@@ -1,0 +1,92 @@
+erDiagram
+    UTILISATEUR {
+        INT id_utilisateur PK
+        NVARCHAR nom
+        NVARCHAR prenom
+        NVARCHAR email
+        VARCHAR password_hash
+        VARCHAR role
+        BIT actif
+    }
+    CLIENT {
+        INT id_client PK
+        NVARCHAR raison_sociale
+        NVARCHAR adresse
+        VARCHAR telephone
+        NVARCHAR email
+        VARCHAR identifiant_fiscal
+        BIT actif
+    }
+    PRODUIT {
+        INT id_produit PK
+        VARCHAR reference
+        NVARCHAR designation
+        DECIMAL prix_ht
+        DECIMAL taux_tva
+        INT quantite_stock
+        BIT actif
+    }
+    COMMANDE {
+        INT id_commande PK
+        VARCHAR numero
+        DATE date_commande
+        VARCHAR statut
+        INT id_client FK
+        INT id_utilisateur FK
+    }
+    LIGNE_COMMANDE {
+        INT id_ligne PK
+        INT id_commande FK
+        INT id_produit FK
+        INT quantite
+        DECIMAL prix_unitaire_ht
+        DECIMAL taux_tva
+    }
+    BON_LIVRAISON {
+        INT id_bl PK
+        VARCHAR numero
+        DATE date_bl
+        VARCHAR statut
+        INT id_commande FK
+    }
+    LIGNE_BL {
+        INT id_ligne_bl PK
+        INT id_bl FK
+        INT id_ligne_commande FK
+        INT quantite_livree
+    }
+    FACTURE {
+        INT id_facture PK
+        VARCHAR numero
+        DATE date_facture
+        DECIMAL montant_ht
+        DECIMAL montant_tva
+        DECIMAL montant_ttc
+        VARCHAR statut
+    }
+    LIGNE_FACTURE {
+        INT id_ligne_facture PK
+        INT id_facture FK
+        INT id_ligne_bl FK, UK
+        INT quantite_facturee
+        DECIMAL prix_unitaire_ht
+        DECIMAL taux_tva
+    }
+    REGLEMENT {
+        INT id_reglement PK
+        DATE date_reglement
+        DECIMAL montant
+        VARCHAR mode_reglement
+        VARCHAR reference
+        INT id_facture FK
+    }
+    UTILISATEUR ||..o{ COMMANDE : enregistre
+    CLIENT ||..o{ COMMANDE : passe
+    COMMANDE ||..o{ LIGNE_COMMANDE : contient
+    PRODUIT ||..o{ LIGNE_COMMANDE : concerne
+    COMMANDE ||..o{ BON_LIVRAISON : genere
+    BON_LIVRAISON ||..|{ LIGNE_BL : contient
+    LIGNE_COMMANDE ||..o{ LIGNE_BL : livree_par
+    LIGNE_BL ||..o| LIGNE_FACTURE : facturee_par
+    FACTURE ||..|{ LIGNE_FACTURE : contient
+    FACTURE ||..o{ REGLEMENT : reglee_par
